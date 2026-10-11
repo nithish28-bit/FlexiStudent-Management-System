@@ -1,0 +1,6 @@
+{
+  "name": "FlexiStudent — Dynamic Student Information & Response System",
+  "description": "Modern, responsive frontend for dynamic student information requests, dynamic form builder, assignment tracking, and submission management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
