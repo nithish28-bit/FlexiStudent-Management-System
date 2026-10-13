@@ -6,3 +6,23 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Maven & Java
+target/
+*.class
+*.war
+*.jar
+!mvnw
+!.mvn/wrapper/*.jar
+
+# IDE & Editor
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Application credentials & runtime config
+config/db.properties
+db.properties
