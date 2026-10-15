@@ -6,11 +6,12 @@ export function renderStudentDashboardView(
   container: HTMLElement, 
   navigateTo: (pageId: string, param?: string) => void
 ) {
-  const session = store.getSession();
-  const currentStudent = store.getStudentById(session.studentId || '') || store.getStudents()[0];
-  
-  const allRequests = store.getRequests().filter(r => r.status === 'Published');
-  const studentSubs = store.getSubmissionsForStudent(currentStudent.id);
+  function render() {
+    const session = store.getSession();
+    const currentStudent = store.getStudentById(session.studentId || '') || store.getStudents()[0];
+    
+    const allRequests = store.getRequests().filter(r => r.status === 'Published');
+    const studentSubs = store.getSubmissionsForStudent(currentStudent.id);
 
   // Match eligible requests
   const assignedRequests = allRequests.filter(req => {
@@ -295,4 +296,13 @@ export function renderStudentDashboardView(
       }
     });
   });
+  }
+
+  // Initial render
+  render();
+
+  // Sync latest from Java Servlet backend
+  store.syncRequestsFromBackend().then(() => {
+    render();
+  }).catch(() => {});
 }

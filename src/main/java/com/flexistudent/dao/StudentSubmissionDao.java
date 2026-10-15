@@ -160,6 +160,17 @@ public class StudentSubmissionDao {
     }
 
     /**
+     * Lists all student submissions for a given information request and eagerly loads all answers.
+     */
+    public List<StudentSubmission> findByRequestIdWithAnswers(int requestId) {
+        List<StudentSubmission> list = findByRequestId(requestId);
+        for (StudentSubmission sub : list) {
+            sub.setAnswers(answerDao.findBySubmissionId(sub.getSubmissionId()));
+        }
+        return list;
+    }
+
+    /**
      * Creates an initial assignment envelope (Pending status) for a student.
      */
     public boolean create(StudentSubmission sub) {

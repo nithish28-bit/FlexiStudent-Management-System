@@ -1,5 +1,6 @@
 import { InformationRequest, Student, StudentSubmission, UserSession } from '../types/index.ts';
 import { INITIAL_REQUESTS, INITIAL_STUDENTS, INITIAL_SUBMISSIONS } from './mockData.ts';
+import { apiClient } from './apiClient.ts';
 
 const STORAGE_KEYS = {
   REQUESTS: 'flexistudent_requests',
@@ -92,6 +93,29 @@ class AppStore {
 
   public getRequestById(id: string): InformationRequest | undefined {
     return this.getRequests().find(r => r.id === id);
+  }
+
+  public setRequests(requests: InformationRequest[]) {
+    localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
+    this.notify();
+  }
+
+  /**
+   * Synchronizes requests from the Java Servlet backend (Tomcat + MySQL).
+   */
+  public async syncRequestsFromBackend(): Promise<InformationRequest[]> {
+    try {
+      const session = this.getSession();
+      await apiClient.ensureAuthenticated(session.role === 'admin' ? 'admin' : 'student');
+      const liveRequests = await apiClient.getRequests();
+      if (Array.isArray(liveRequests) && liveRequests.length > 0) {
+        this.setRequests(liveRequests);
+        return liveRequests;
+      }
+    } catch (err) {
+      console.warn('Could not sync requests from backend:', err);
+    }
+    return this.getRequests();
   }
 
   public saveRequest(request: InformationRequest) {
@@ -212,12 +236,16 @@ class AppStore {
     let submission: StudentSubmission;
 
     if (existingIdx >= 0) {
+      if (list[existingIdx].status === 'Completed') {
+        console.warn('Form already completed; preserving existing submission and receipt:', list[existingIdx].receiptId);
+        return list[existingIdx];
+      }
       submission = {
         ...list[existingIdx],
         submittedAt: timestamp,
         status: 'Completed',
         answers,
-        receiptId,
+        receiptId: list[existingIdx].receiptId || receiptId,
         verified: false
       };
       list[existingIdx] = submission;

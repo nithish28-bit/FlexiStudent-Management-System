@@ -6,13 +6,14 @@ export function renderAdminDashboardView(
   container: HTMLElement, 
   navigateTo: (pageId: string, param?: string) => void
 ) {
-  const requests = store.getRequests();
-  const students = store.getStudents();
-  const submissions = store.getSubmissions();
+  function render() {
+    const requests = store.getRequests();
+    const students = store.getStudents();
+    const submissions = store.getSubmissions();
 
-  const totalStudentsCount = students.length;
-  const activeRequestsCount = requests.filter(r => r.status === 'Published').length;
-  const completedSubmissionsCount = submissions.filter(s => s.status === 'Completed').length;
+    const totalStudentsCount = students.length;
+    const activeRequestsCount = requests.filter(r => r.status === 'Published').length;
+    const completedSubmissionsCount = submissions.filter(s => s.status === 'Completed').length;
   const pendingSubmissionsCount = submissions.filter(s => s.status === 'Pending').length;
 
   // Department-wise completion breakdown calculation
@@ -319,4 +320,13 @@ export function renderAdminDashboardView(
       }
     });
   });
+  }
+
+  // Initial render
+  render();
+
+  // Sync latest from Java Servlet backend
+  store.syncRequestsFromBackend().then(() => {
+    render();
+  }).catch(() => {});
 }

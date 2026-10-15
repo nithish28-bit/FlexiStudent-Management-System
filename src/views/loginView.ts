@@ -1,5 +1,6 @@
 // Page 1: Login Page with Role-Based Demo Selectors
 import { store } from '../data/store.ts';
+import { apiClient } from '../data/apiClient.ts';
 import { ICONS } from '../ui/icons.ts';
 import { showToast } from '../ui/toast.ts';
 
@@ -78,7 +79,7 @@ export function renderLoginView(container: HTMLElement, onLoginSuccess: () => vo
                 type="password" 
                 id="login-password" 
                 name="password"
-                value="demo12345" 
+                value="admin123" 
                 required 
                 placeholder="••••••••"
                 class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 text-slate-900 placeholder-slate-400 pr-10"
@@ -151,29 +152,47 @@ export function renderLoginView(container: HTMLElement, onLoginSuccess: () => vo
     }
   });
 
-  demoAdminBtn?.addEventListener('click', () => {
-    store.setSession({
-      role: 'admin',
-      email: 'admin@college.edu',
-      name: 'Dr. Arthur Vance (Dean of Academics)'
-    });
-    showToast('Signed in as Administrator (Academic Dean)', 'success');
-    onLoginSuccess();
+  demoAdminBtn?.addEventListener('click', async () => {
+    try {
+      const sess = await apiClient.login('admin', 'admin123');
+      store.setSession(sess);
+      await store.syncRequestsFromBackend();
+      showToast('Signed in as Administrator (Academic Dean)', 'success');
+      onLoginSuccess();
+    } catch (err: any) {
+      console.warn('Backend login error:', err);
+      store.setSession({
+        role: 'admin',
+        email: 'admin@college.edu',
+        name: 'Dr. Arthur Vance (Dean of Academics)'
+      });
+      showToast('Signed in locally (Backend offline or unreachable)', 'info');
+      onLoginSuccess();
+    }
   });
 
-  demoStudentBtn?.addEventListener('click', () => {
+  demoStudentBtn?.addEventListener('click', async () => {
     const student = store.getStudents()[0];
-    store.setSession({
-      role: 'student',
-      email: student.email,
-      name: student.name,
-      studentId: student.id
-    });
-    showToast(`Signed in as Student (${student.name})`, 'success');
-    onLoginSuccess();
+    try {
+      const sess = await apiClient.login('21cs001', 'student123');
+      store.setSession(sess);
+      await store.syncRequestsFromBackend();
+      showToast(`Signed in as Student (${student.name})`, 'success');
+      onLoginSuccess();
+    } catch (err: any) {
+      console.warn('Backend student login error:', err);
+      store.setSession({
+        role: 'student',
+        email: student.email,
+        name: student.name,
+        studentId: student.id
+      });
+      showToast(`Signed in locally as Student (${student.name})`, 'info');
+      onLoginSuccess();
+    }
   });
 
-  loginForm?.addEventListener('submit', (e) => {
+  loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const emailVal = emailInput.value.trim();
     const pwdVal = pwdInput.value;
@@ -195,26 +214,15 @@ export function renderLoginView(container: HTMLElement, onLoginSuccess: () => vo
 
     if (hasError) return;
 
-    // Detect role from email address
-    if (emailVal.toLowerCase().includes('admin') || emailVal.toLowerCase().includes('dean') || emailVal.toLowerCase().includes('faculty')) {
-      store.setSession({
-        role: 'admin',
-        email: emailVal,
-        name: 'Dr. Arthur Vance (Dean)'
-      });
-      showToast('Signed in as Administrator', 'success');
-    } else {
-      // Find or pick student
-      const matched = store.getStudents().find(s => s.email.toLowerCase() === emailVal.toLowerCase()) || store.getStudents()[0];
-      store.setSession({
-        role: 'student',
-        email: emailVal,
-        name: matched.name,
-        studentId: matched.id
-      });
-      showToast(`Signed in as Student (${matched.name})`, 'success');
+    try {
+      const sess = await apiClient.login(emailVal, pwdVal);
+      store.setSession(sess);
+      await store.syncRequestsFromBackend();
+      showToast(`Signed in successfully as ${sess.role}`, 'success');
+      onLoginSuccess();
+    } catch (err: any) {
+      console.error('Backend login failed:', err);
+      showToast(`Authentication failed: ${err.message || 'Invalid credentials'}`, 'error');
     }
-
-    onLoginSuccess();
   });
 }

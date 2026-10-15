@@ -32,6 +32,13 @@ class FlexiStudentApp {
       // If on current page, refresh dynamic views if needed
     });
 
+    // Synchronize live MySQL records on initial load
+    store.syncRequestsFromBackend().then(() => {
+      this.render();
+    }).catch(err => {
+      console.warn('Initial backend sync skipped:', err);
+    });
+
     this.render();
   }
 

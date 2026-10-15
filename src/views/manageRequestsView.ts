@@ -1,5 +1,6 @@
 // Page 4: Manage Requests (Listing, Status Management, Actions)
 import { store } from '../data/store.ts';
+import { apiClient } from '../data/apiClient.ts';
 import { InformationRequest } from '../types/index.ts';
 import { ICONS } from '../ui/icons.ts';
 import { showConfirmDialog } from '../ui/modal.ts';
@@ -12,6 +13,15 @@ export function renderManageRequestsView(
   let activeTab: 'All' | 'Published' | 'Draft' | 'Closed' = 'All';
   let searchQuery = '';
   let selectedDept = 'All';
+
+  // Synchronize with Java Servlet backend (Tomcat + MySQL)
+  apiClient.ensureAuthenticated('admin')
+    .then(() => store.syncRequestsFromBackend())
+    .then(() => render())
+    .catch(err => {
+      console.warn('Could not sync requests from backend:', err);
+      render();
+    });
 
   function render() {
     const allRequests = store.getRequests();
@@ -309,10 +319,21 @@ export function renderManageRequestsView(
             title: 'Close Information Request?',
             message: 'Students will no longer be able to submit responses once closed.',
             confirmText: 'Close Request',
-            onConfirm: () => {
-              store.updateRequestStatus(id, 'Closed');
-              showToast('Request closed successfully', 'info');
-              render();
+            onConfirm: async () => {
+              try {
+                await apiClient.ensureAuthenticated('admin');
+                const numericId = parseInt(id, 10);
+                if (!isNaN(numericId)) {
+                  await apiClient.closeRequest(numericId);
+                }
+                store.updateRequestStatus(id, 'Closed');
+                await store.syncRequestsFromBackend();
+                showToast('Request closed successfully', 'info');
+                render();
+              } catch (err: any) {
+                console.error('Failed to close request on backend:', err);
+                showToast(`Failed to close request: ${err.message || err}`, 'error');
+              }
             }
           });
         }
@@ -321,24 +342,46 @@ export function renderManageRequestsView(
 
     // Reopen button
     container.querySelectorAll('.action-reopen-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = (btn as HTMLElement).dataset.id;
         if (id) {
-          store.updateRequestStatus(id, 'Published');
-          showToast('Request reopened for student submissions', 'success');
-          render();
+          try {
+            await apiClient.ensureAuthenticated('admin');
+            const numericId = parseInt(id, 10);
+            if (!isNaN(numericId)) {
+              await apiClient.publishRequest(numericId);
+            }
+            store.updateRequestStatus(id, 'Published');
+            await store.syncRequestsFromBackend();
+            showToast('Request reopened for student submissions', 'success');
+            render();
+          } catch (err: any) {
+            console.error('Failed to reopen request on backend:', err);
+            showToast(`Failed to reopen request: ${err.message || err}`, 'error');
+          }
         }
       });
     });
 
     // Publish draft button
     container.querySelectorAll('.action-publish-draft-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = (btn as HTMLElement).dataset.id;
         if (id) {
-          store.updateRequestStatus(id, 'Published');
-          showToast('Draft published! Assigned to matching students.', 'success');
-          render();
+          try {
+            await apiClient.ensureAuthenticated('admin');
+            const numericId = parseInt(id, 10);
+            if (!isNaN(numericId)) {
+              await apiClient.publishRequest(numericId);
+            }
+            store.updateRequestStatus(id, 'Published');
+            await store.syncRequestsFromBackend();
+            showToast('Draft published! Assigned to matching students.', 'success');
+            render();
+          } catch (err: any) {
+            console.error('Failed to publish draft on backend:', err);
+            showToast(`Failed to publish draft: ${err.message || err}`, 'error');
+          }
         }
       });
     });
@@ -353,10 +396,21 @@ export function renderManageRequestsView(
             message: 'This will permanently remove this request and all associated student submission records.',
             confirmText: 'Delete Permanently',
             isDanger: true,
-            onConfirm: () => {
-              store.deleteRequest(id);
-              showToast('Request deleted', 'info');
-              render();
+            onConfirm: async () => {
+              try {
+                await apiClient.ensureAuthenticated('admin');
+                const numericId = parseInt(id, 10);
+                if (!isNaN(numericId)) {
+                  await apiClient.deleteRequest(numericId);
+                }
+                store.deleteRequest(id);
+                await store.syncRequestsFromBackend();
+                showToast('Request deleted', 'info');
+                render();
+              } catch (err: any) {
+                console.error('Failed to delete request on backend:', err);
+                showToast(`Failed to delete request: ${err.message || err}`, 'error');
+              }
             }
           });
         }

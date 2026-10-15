@@ -105,11 +105,27 @@ public class InformationRequest implements Serializable {
                 || "All".equalsIgnoreCase(department)
                 || (studentDept != null && department.equalsIgnoreCase(studentDept.trim()));
 
-        boolean yearMatches = academicYear == null
-                || "All".equalsIgnoreCase(academicYear)
-                || academicYear.contains(String.valueOf(studentYear));
+        String sYear = String.valueOf(studentYear);
 
-        return deptMatches && yearMatches;
+        // Check if academic year specifies a year of study (e.g., "4th Year", "Year 4", "4")
+        boolean academicYearMatches;
+        if (academicYear == null || "All".equalsIgnoreCase(academicYear) || academicYear.matches(".*20\\d{2}.*")) {
+            academicYearMatches = true;
+        } else {
+            academicYearMatches = academicYear.contains(sYear);
+        }
+
+        // Check if target group specifies a year of study (e.g., "4th Year", "1st Year", etc.)
+        boolean targetGroupMatches;
+        if (targetGroup == null || "All".equalsIgnoreCase(targetGroup) || "All Students".equalsIgnoreCase(targetGroup) || "Hostellers".equalsIgnoreCase(targetGroup)) {
+            targetGroupMatches = true;
+        } else if (targetGroup.contains("1") || targetGroup.contains("2") || targetGroup.contains("3") || targetGroup.contains("4")) {
+            targetGroupMatches = targetGroup.contains(sYear);
+        } else {
+            targetGroupMatches = true;
+        }
+
+        return deptMatches && academicYearMatches && targetGroupMatches;
     }
 
     // --- Frontend Property Aliases (InformationRequest compatibility) ---

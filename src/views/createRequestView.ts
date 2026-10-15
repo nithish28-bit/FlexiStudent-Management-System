@@ -1,5 +1,6 @@
 // Page 3: Create Dynamic Information Request (Form Builder with Real-time Live Preview)
 import { store } from '../data/store.ts';
+import { apiClient } from '../data/apiClient.ts';
 import { FormField, InformationRequest } from '../types/index.ts';
 import { ICONS } from '../ui/icons.ts';
 import { showToast } from '../ui/toast.ts';
@@ -576,7 +577,7 @@ export function renderCreateRequestView(
     }
   }
 
-  function saveRequestWithStatus(status: 'Draft' | 'Published') {
+  async function saveRequestWithStatus(status: 'Draft' | 'Published') {
     if (!currentTitle.trim()) {
       showToast('Please enter a request title', 'error');
       const input = container.querySelector('#req-title-input') as HTMLInputElement;
@@ -602,28 +603,60 @@ export function renderCreateRequestView(
       }
     }
 
-    const requestObj: InformationRequest = {
-      id: existingReq ? existingReq.id : 'req-' + Date.now(),
+    // Prepare backend-compatible payload
+    const backendFields = fields.map((f, idx) => ({
+      fieldName: f.name || f.label.toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+      fieldLabel: f.label.trim(),
+      fieldType: f.type.toUpperCase(),
+      placeholder: f.placeholder || '',
+      required: Boolean(f.required),
+      optionsJson: f.options && f.options.length > 0 ? JSON.stringify(f.options) : null,
+      helpText: f.helpText || '',
+      displayOrder: idx + 1
+    }));
+
+    const requestPayload = {
       title: currentTitle.trim(),
       description: currentDesc.trim(),
       department: currentDept,
       academicYear: currentYear,
       targetGroup: currentGroup,
       category: currentCategory,
-      deadline: currentDeadline,
-      status: status,
-      createdAt: existingReq ? existingReq.createdAt : new Date().toISOString(),
-      fields: fields
+      deadline: currentDeadline.includes('T') ? currentDeadline : currentDeadline.replace(' ', 'T'),
+      fields: backendFields
     };
 
-    store.saveRequest(requestObj);
-    showToast(
-      status === 'Published' 
-        ? 'Information request published! Assigned to eligible students.' 
-        : 'Information request saved as draft.',
-      'success'
-    );
-    navigateTo('manage-requests');
+    showToast('Submitting request to MySQL database...', 'info');
+
+    try {
+      // 1. Ensure authenticated session on Java backend
+      await apiClient.ensureAuthenticated('admin');
+
+      // 2. Persist to MySQL via Tomcat Servlet
+      const createdRes = await apiClient.createRequest(requestPayload);
+      const created = (createdRes && createdRes.data) ? createdRes.data : createdRes;
+      const createdId = String(created.requestId || created.id || '');
+
+      // 3. If published status requested, transition to published state
+      if (status === 'Published' && createdId) {
+        await apiClient.publishRequest(createdId);
+      }
+
+      // 4. Synchronize all live requests from backend to store
+      await store.syncRequestsFromBackend();
+
+      showToast(
+        status === 'Published'
+          ? 'Information request published to MySQL! Assigned to eligible students.'
+          : 'Information request saved to MySQL as draft.',
+        'success'
+      );
+      navigateTo('manage-requests');
+    } catch (err: any) {
+      console.error('[FlexiStudent] Backend persistence error:', err);
+      // Fulfill requirement 6: ensure API failures are displayed clearly
+      showToast('Database Error: ' + (err.message || 'Failed to save request to MySQL database'), 'error');
+    }
   }
 
   function escapeHtml(str: string): string {

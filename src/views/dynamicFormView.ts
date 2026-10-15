@@ -1,5 +1,6 @@
 // Page 7: Complete Dynamic Form (Student Submission Workflow with Dynamic Field Rendering)
 import { store } from '../data/store.ts';
+import { apiClient } from '../data/apiClient.ts';
 import { FormField, InformationRequest } from '../types/index.ts';
 import { ICONS } from '../ui/icons.ts';
 import { showConfirmDialog, showSubmissionSuccessReceiptModal } from '../ui/modal.ts';
@@ -37,6 +38,8 @@ export function renderDynamicFormView(
 
   const deadlineDate = new Date(currentRequest.deadline);
   const isPastDeadline = deadlineDate < new Date();
+  const isRequestClosed = currentRequest.status === 'Closed';
+  const isFormLocked = Boolean(isAlreadySubmitted || isPastDeadline || isRequestClosed);
 
   container.innerHTML = `
     <div class="max-w-3xl mx-auto space-y-6">
@@ -90,6 +93,16 @@ export function renderDynamicFormView(
             </div>
             <span class="font-mono text-xs font-bold text-emerald-700">${existingSubmission.receiptId}</span>
           </div>
+        ` : isPastDeadline ? `
+          <div class="p-4 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2.5 text-xs text-rose-800">
+            <span class="w-5 h-5 bg-rose-600 text-white rounded-full flex items-center justify-center font-bold">!</span>
+            <span>⚠️ <strong>Submission Deadline Passed:</strong> The deadline expired on ${deadlineDate.toLocaleString()}. Submissions are no longer accepted.</span>
+          </div>
+        ` : isRequestClosed ? `
+          <div class="p-4 bg-slate-100 border border-slate-300 rounded-lg flex items-center gap-2.5 text-xs text-slate-700">
+            <span class="w-5 h-5 bg-slate-600 text-white rounded-full flex items-center justify-center font-bold">🔒</span>
+            <span><strong>Request Closed:</strong> This information request has been closed by the academic administration. Further submissions are locked.</span>
+          </div>
         ` : ''}
 
       </div>
@@ -102,7 +115,7 @@ export function renderDynamicFormView(
           <input type="hidden" name="studentId" value="${student.id}" />
 
           <div class="space-y-5 divide-y divide-slate-100">
-            ${currentRequest.fields.map((field, idx) => renderFieldInput(field, idx, savedAnswers[field.name])).join('')}
+            ${currentRequest.fields.map((field, idx) => renderFieldInput(field, idx, savedAnswers[field.name], isFormLocked)).join('')}
           </div>
 
           <!-- Form Actions Footer -->
@@ -112,16 +125,16 @@ export function renderDynamicFormView(
               <button 
                 type="button" 
                 id="btn-save-student-draft" 
-                class="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer shadow-xs ${isAlreadySubmitted ? 'opacity-50 cursor-not-allowed' : ''}"
-                ${isAlreadySubmitted ? 'disabled' : ''}
+                class="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer shadow-xs ${isFormLocked ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${isFormLocked ? 'disabled' : ''}
               >
                 Save as Draft
               </button>
               <button 
                 type="reset" 
                 id="btn-clear-form" 
-                class="px-3 py-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                ${isAlreadySubmitted ? 'disabled' : ''}
+                class="px-3 py-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors cursor-pointer ${isFormLocked ? 'opacity-50 cursor-not-allowed' : ''}"
+                ${isFormLocked ? 'disabled' : ''}
               >
                 Reset Fields
               </button>
@@ -130,10 +143,16 @@ export function renderDynamicFormView(
             <button 
               type="submit" 
               id="btn-submit-response" 
-              class="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-2 ${isAlreadySubmitted ? 'opacity-60 cursor-not-allowed' : ''}"
-              ${isAlreadySubmitted ? 'disabled' : ''}
+              class="w-full sm:w-auto px-6 py-2.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-2 ${isFormLocked ? 'opacity-60 cursor-not-allowed bg-slate-500 hover:bg-slate-500' : ''}"
+              ${isFormLocked ? 'disabled' : ''}
             >
-              ${isAlreadySubmitted ? 'Response Already Locked' : `${ICONS.check} Submit Final Response`}
+              ${isAlreadySubmitted
+                ? 'Response Already Locked'
+                : isPastDeadline
+                  ? 'Deadline Passed · Submissions Locked'
+                  : isRequestClosed
+                    ? 'Request Closed · Submissions Locked'
+                    : `${ICONS.check} Submit Final Response`}
             </button>
 
           </div>
@@ -150,11 +169,13 @@ export function renderDynamicFormView(
     </div>
   `;
 
-  function renderFieldInput(field: FormField, index: number, savedVal: string = ''): string {
+  function renderFieldInput(field: FormField, index: number, savedVal: string = '', isLocked: boolean = false): string {
     const val = savedVal || '';
     const reqBadge = field.required ? '<span class="text-rose-500 font-bold">*</span>' : '<span class="text-[11px] text-slate-400 font-normal">(Optional)</span>';
 
     let inputControlHtml = '';
+    const lockClass = isLocked ? 'bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200' : 'bg-white text-slate-900 border-slate-300';
+    const lockAttr = isLocked ? 'disabled' : '';
 
     switch (field.type) {
       case 'textarea':
@@ -165,7 +186,8 @@ export function renderDynamicFormView(
             rows="3" 
             placeholder="${field.placeholder}" 
             ${field.required ? 'required' : ''}
-            class="dynamic-input w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 text-slate-900 placeholder-slate-400"
+            ${lockAttr}
+            class="dynamic-input w-full px-3.5 py-2 text-sm border rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder-slate-400 ${lockClass}"
           >${val}</textarea>
         `;
         break;
@@ -176,7 +198,8 @@ export function renderDynamicFormView(
             name="${field.name}" 
             id="${field.name}" 
             ${field.required ? 'required' : ''}
-            class="dynamic-input w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 text-slate-900"
+            ${lockAttr}
+            class="dynamic-input w-full px-3.5 py-2 text-sm border rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 ${lockClass}"
           >
             <option value="">${field.placeholder || 'Select an option'}</option>
             ${(field.options || []).map(opt => `
@@ -196,7 +219,8 @@ export function renderDynamicFormView(
               value="${val}" 
               placeholder="${field.placeholder || 'https://'}" 
               ${field.required ? 'required' : ''}
-              class="dynamic-input w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 text-slate-900 placeholder-slate-400"
+              ${lockAttr}
+              class="dynamic-input w-full px-3.5 py-2 text-sm border rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder-slate-400 ${lockClass}"
             />
           </div>
         `;
@@ -209,9 +233,10 @@ export function renderDynamicFormView(
             name="${field.name}" 
             id="${field.name}" 
             value="${val}" 
-            placeholder="${field.placeholder}" 
+            placeholder="${field.placeholder || ''}"
             ${field.required ? 'required' : ''}
-            class="dynamic-input w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 text-slate-900 placeholder-slate-400"
+            ${lockAttr}
+            class="dynamic-input w-full px-3.5 py-2 text-sm border rounded-lg focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 placeholder-slate-400 ${lockClass}"
           />
         `;
         break;
@@ -242,6 +267,7 @@ export function renderDynamicFormView(
 
   // Draft Save Handler
   container.querySelector('#btn-save-student-draft')?.addEventListener('click', () => {
+    if (isFormLocked) return;
     const form = container.querySelector('#dynamic-submission-form') as HTMLFormElement;
     const formData = new FormData(form);
     const answers: Record<string, string> = {};
@@ -260,7 +286,7 @@ export function renderDynamicFormView(
   const formElement = container.querySelector('#dynamic-submission-form') as HTMLFormElement;
   formElement?.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (isAlreadySubmitted) return;
+    if (isFormLocked) return;
 
     // Validate all required inputs
     let hasValidationError = false;
@@ -303,6 +329,11 @@ export function renderDynamicFormView(
         });
 
         const submission = store.submitResponse(currentRequest.id, student.id, answers);
+        // Dispatch to backend API client if running
+        apiClient.submitResponse(currentRequest.id, student.id, answers).catch(err => {
+          console.warn('[FlexiStudent] Backend sync deferred:', err);
+        });
+
         showToast('Response recorded and locked successfully!', 'success');
 
         // Show official confirmation receipt modal
