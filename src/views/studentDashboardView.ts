@@ -13,11 +13,34 @@ export function renderStudentDashboardView(
     const allRequests = store.getRequests().filter(r => r.status === 'Published');
     const studentSubs = store.getSubmissionsForStudent(currentStudent.id);
 
+function isDeptMatch(reqDept: string, studentDept: string): boolean {
+  if (!reqDept || reqDept.trim().toLowerCase() === 'all') return true;
+  if (!studentDept) return false;
+  const d1 = reqDept.toLowerCase().trim();
+  const d2 = studentDept.toLowerCase().trim();
+  if (d1 === d2) return true;
+  if ((d1.includes('computer') || d1 === 'cse') && (d2.includes('computer') || d2 === 'cse')) return true;
+  if ((d1.includes('information') || d1 === 'it') && (d2.includes('information') || d2 === 'it')) return true;
+  if ((d1.includes('electronic') || d1 === 'ece') && (d2.includes('electronic') || d2 === 'ece')) return true;
+  if ((d1.includes('mechanical') || d1 === 'mech') && (d2.includes('mechanical') || d2 === 'mech')) return true;
+  return false;
+}
+
+function isYearMatch(reqYear: string, studentYear: string): boolean {
+  if (!reqYear || reqYear.trim().toLowerCase() === 'all' || /20\d{2}/.test(reqYear)) return true;
+  if (!studentYear) return false;
+  const y1 = reqYear.toLowerCase().trim();
+  const y2 = studentYear.toLowerCase().trim();
+  if (y1 === y2) return true;
+  const n1 = y1.replace(/\D/g, '');
+  const n2 = y2.replace(/\D/g, '');
+  if (n1 && n2 && n1 === n2) return true;
+  return false;
+}
+
   // Match eligible requests
   const assignedRequests = allRequests.filter(req => {
-    const deptMatch = req.department === 'All' || req.department === currentStudent.department;
-    const yearMatch = req.academicYear === 'All' || req.academicYear === currentStudent.year;
-    return deptMatch && yearMatch;
+    return isDeptMatch(req.department, currentStudent.department) && isYearMatch(req.academicYear, currentStudent.year);
   });
 
   // Calculate student statuses

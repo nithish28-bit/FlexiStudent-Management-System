@@ -102,6 +102,13 @@ public class AuthService {
      * Obtains full User entity for internal service authorization checks.
      */
     public User getUserEntity(int userId) {
-        return userDao.findById(userId);
+        User user = userDao.findById(userId);
+        if (user != null && user.isStudent()) {
+            Student student = studentDao.findByUserId(userId);
+            if (student != null) {
+                return student;
+            }
+        }
+        return user;
     }
 }

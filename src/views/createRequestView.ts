@@ -623,6 +623,7 @@ export function renderCreateRequestView(
       targetGroup: currentGroup,
       category: currentCategory,
       deadline: currentDeadline.includes('T') ? currentDeadline : currentDeadline.replace(' ', 'T'),
+      status: status,
       fields: backendFields
     };
 
@@ -637,8 +638,9 @@ export function renderCreateRequestView(
       const created = (createdRes && createdRes.data) ? createdRes.data : createdRes;
       const createdId = String(created.requestId || created.id || '');
 
-      // 3. If published status requested, transition to published state
-      if (status === 'Published' && createdId) {
+      // 3. If published status requested and not already published by servlet, transition to published state
+      const createdStatus = (created.status || '').toUpperCase();
+      if (status === 'Published' && createdId && createdStatus !== 'PUBLISHED') {
         await apiClient.publishRequest(createdId);
       }
 

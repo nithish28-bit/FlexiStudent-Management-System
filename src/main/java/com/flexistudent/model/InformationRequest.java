@@ -103,11 +103,11 @@ public class InformationRequest implements Serializable {
     public boolean isApplicableTo(String studentDept, int studentYear) {
         boolean deptMatches = department == null
                 || "All".equalsIgnoreCase(department)
-                || (studentDept != null && department.equalsIgnoreCase(studentDept.trim()));
+                || isDepartmentMatch(department, studentDept);
 
         String sYear = String.valueOf(studentYear);
 
-        // Check if academic year specifies a year of study (e.g., "4th Year", "Year 4", "4")
+        // Check if academic year specifies a year of study (e.g., "4th Year", "Year 4", "4", "3rd Year", "2025-2026")
         boolean academicYearMatches;
         if (academicYear == null || "All".equalsIgnoreCase(academicYear) || academicYear.matches(".*20\\d{2}.*")) {
             academicYearMatches = true;
@@ -117,15 +117,37 @@ public class InformationRequest implements Serializable {
 
         // Check if target group specifies a year of study (e.g., "4th Year", "1st Year", etc.)
         boolean targetGroupMatches;
-        if (targetGroup == null || "All".equalsIgnoreCase(targetGroup) || "All Students".equalsIgnoreCase(targetGroup) || "Hostellers".equalsIgnoreCase(targetGroup)) {
+        if (targetGroup == null || "All".equalsIgnoreCase(targetGroup) || "All Students".equalsIgnoreCase(targetGroup)
+                || "All Eligible".equalsIgnoreCase(targetGroup) || "Hostellers".equalsIgnoreCase(targetGroup)) {
             targetGroupMatches = true;
-        } else if (targetGroup.contains("1") || targetGroup.contains("2") || targetGroup.contains("3") || targetGroup.contains("4")) {
+        } else if (targetGroup.matches(".*[1-4].*")) {
             targetGroupMatches = targetGroup.contains(sYear);
         } else {
             targetGroupMatches = true;
         }
 
         return deptMatches && academicYearMatches && targetGroupMatches;
+    }
+
+    public static boolean isDepartmentMatch(String d1, String d2) {
+        if (d1 == null || d2 == null) return false;
+        String t1 = d1.trim();
+        String t2 = d2.trim();
+        if (t1.equalsIgnoreCase(t2)) return true;
+        String n1 = normalizeDept(t1);
+        String n2 = normalizeDept(t2);
+        return !n1.isEmpty() && n1.equalsIgnoreCase(n2);
+    }
+
+    private static String normalizeDept(String d) {
+        if (d == null) return "";
+        String s = d.toLowerCase().replaceAll("[^a-z]", "");
+        if (s.contains("computerscience") || s.equals("cse")) return "cse";
+        if (s.contains("informationtech") || s.equals("it")) return "it";
+        if (s.contains("electronics") || s.contains("communication") || s.equals("ece")) return "ece";
+        if (s.contains("mechanical") || s.equals("mech")) return "mech";
+        if (s.contains("electrical") || s.equals("eee")) return "eee";
+        return s;
     }
 
     // --- Frontend Property Aliases (InformationRequest compatibility) ---

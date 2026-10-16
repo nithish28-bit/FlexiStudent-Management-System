@@ -64,7 +64,8 @@ public class InformationRequestService {
             if (req.isDraft()) {
                 throw new AuthorizationException("Students cannot view unpublished draft requests.");
             }
-            Student student = (currentUser instanceof Student s) ? s : studentDao.findByUserId(currentUser.getUserId());
+            Student student = (currentUser instanceof Student s && s.getDepartment() != null)
+                    ? s : studentDao.findByUserId(currentUser.getUserId());
             if (student != null && !req.isApplicableTo(student.getDepartment(), student.getYearOfStudy())) {
                 throw new AuthorizationException("Access denied: You are not eligible for this information request.");
             }
@@ -83,9 +84,12 @@ public class InformationRequestService {
             return requestDao.findByFilters(status, department, academicYear);
         } else {
             // Student view: only published requests applicable to their department
-            String studentDept = (currentUser instanceof Student s) ? s.getDepartment() : "All";
-            int studentYear = (currentUser instanceof Student s) ? s.getYearOfStudy() : 1;
-            return requestDao.findOpenRequestsForStudent(currentUser.getUserId(), studentDept, studentYear);
+            Student student = (currentUser instanceof Student s && s.getDepartment() != null)
+                    ? s : studentDao.findByUserId(currentUser.getUserId());
+            int studentId = student != null ? student.getStudentId() : currentUser.getUserId();
+            String studentDept = student != null ? student.getDepartment() : "All";
+            int studentYear = student != null ? student.getYearOfStudy() : 1;
+            return requestDao.findOpenRequestsForStudent(studentId, studentDept, studentYear);
         }
     }
 

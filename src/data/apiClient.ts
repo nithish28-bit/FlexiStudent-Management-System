@@ -236,8 +236,10 @@ class ApiClient {
    * Publish information request on backend.
    */
   public async publishRequest(requestId: string | number): Promise<any> {
-    return this.request(`/requests?action=publish&id=${requestId}`, {
-      method: 'POST'
+    const numericId = typeof requestId === 'number' ? requestId : parseInt(requestId, 10);
+    return this.request(`/requests?action=publish&id=${numericId}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'publish', id: numericId, requestId: numericId })
     });
   }
 
@@ -245,8 +247,10 @@ class ApiClient {
    * Close information request on backend.
    */
   public async closeRequest(requestId: string | number): Promise<any> {
-    return this.request(`/requests?action=close&id=${requestId}`, {
-      method: 'POST'
+    const numericId = typeof requestId === 'number' ? requestId : parseInt(requestId, 10);
+    return this.request(`/requests?action=close&id=${numericId}`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'close', id: numericId, requestId: numericId })
     });
   }
 

@@ -189,7 +189,14 @@ class AppStore {
   }
 
   public getStudentById(id: string): Student | undefined {
-    return this.getStudents().find(s => s.id === id);
+    if (!id) return undefined;
+    return this.getStudents().find(s =>
+      s.id === id ||
+      s.id === `stud-${id}` ||
+      id === `stud-${s.id}` ||
+      String((s as any).studentId || '') === id ||
+      s.registerNumber?.toLowerCase() === id.toLowerCase()
+    );
   }
 
   public updateStudentProfile(id: string, updates: Partial<Student>) {

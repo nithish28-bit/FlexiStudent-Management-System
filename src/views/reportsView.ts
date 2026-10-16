@@ -89,7 +89,7 @@ export function renderReportsView(container: HTMLElement) {
                   <tr class="hover:bg-slate-50/70">
                     <td class="py-3.5 px-4 font-bold text-slate-900">${req.title}</td>
                     <td class="py-3.5 px-4 font-mono text-slate-600">${req.category}</td>
-                    <td class="py-3.5 px-4 font-mono text-slate-600">${req.fields.length} dynamic fields</td>
+                    <td class="py-3.5 px-4 font-mono text-slate-600">${(req.fields || []).length} dynamic fields</td>
                     <td class="py-3.5 px-4 font-mono text-slate-900">${comp} / ${subs.length}</td>
                     <td class="py-3.5 px-4 whitespace-nowrap">
                       <div class="flex items-center gap-2">

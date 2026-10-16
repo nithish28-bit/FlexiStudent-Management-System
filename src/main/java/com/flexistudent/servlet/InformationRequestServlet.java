@@ -38,12 +38,13 @@ public class InformationRequestServlet extends BaseServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         User currentUser = getAuthenticatedUser(req);
         String path = req.getPathInfo();
+        String idParam = req.getParameter("id");
 
         try {
-            if (path == null || path.equals("/") || path.isEmpty()) {
-                handleListRequests(req, resp, currentUser);
-            } else {
+            if ((path != null && !path.equals("/") && !path.isEmpty()) || idParam != null) {
                 handleGetSingleRequest(req, resp, currentUser);
+            } else {
+                handleListRequests(req, resp, currentUser);
             }
         } catch (Exception e) {
             handleException(resp, e);
@@ -57,14 +58,15 @@ public class InformationRequestServlet extends BaseServlet {
         String action = req.getParameter("action");
 
         try {
-            if (path == null || path.equals("/") || path.isEmpty()) {
-                handleCreateRequest(req, resp, currentUser);
-            } else if (path.endsWith("/update") || "update".equalsIgnoreCase(action)) {
-                handleUpdateRequest(req, resp, currentUser);
-            } else if (path.endsWith("/publish") || "publish".equalsIgnoreCase(action)) {
+            // Check specific actions first before falling back to creation
+            if ("publish".equalsIgnoreCase(action) || (path != null && path.endsWith("/publish"))) {
                 handlePublishRequest(req, resp, currentUser);
-            } else if (path.endsWith("/close") || "close".equalsIgnoreCase(action)) {
+            } else if ("close".equalsIgnoreCase(action) || (path != null && path.endsWith("/close"))) {
                 handleCloseRequest(req, resp, currentUser);
+            } else if ("update".equalsIgnoreCase(action) || (path != null && path.endsWith("/update"))) {
+                handleUpdateRequest(req, resp, currentUser);
+            } else if (path == null || path.equals("/") || path.isEmpty()) {
+                handleCreateRequest(req, resp, currentUser);
             } else {
                 sendError(resp, HttpServletResponse.SC_NOT_FOUND, "Resource not found");
             }
@@ -127,6 +129,38 @@ public class InformationRequestServlet extends BaseServlet {
     private void handleCreateRequest(HttpServletRequest req, HttpServletResponse resp, User currentUser) throws IOException {
         Map<String, Object> body = parseJsonMap(req);
 
+        // Check if action was passed in the JSON body instead of query string
+        String bodyAction = (String) body.get("action");
+        if ("publish".equalsIgnoreCase(bodyAction)) {
+            Integer id = body.get("id") != null ? Integer.parseInt(String.valueOf(body.get("id"))) :
+                         body.get("requestId") != null ? Integer.parseInt(String.valueOf(body.get("requestId"))) : null;
+            if (id == null) {
+                sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Missing request ID");
+                return;
+            }
+            boolean published = requestService.publishRequest(id, currentUser);
+            if (published) {
+                sendSuccess(resp, "Request published successfully", null);
+            } else {
+                sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Failed to publish request");
+            }
+            return;
+        } else if ("close".equalsIgnoreCase(bodyAction)) {
+            Integer id = body.get("id") != null ? Integer.parseInt(String.valueOf(body.get("id"))) :
+                         body.get("requestId") != null ? Integer.parseInt(String.valueOf(body.get("requestId"))) : null;
+            if (id == null) {
+                sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Missing request ID");
+                return;
+            }
+            boolean closed = requestService.closeRequest(id, currentUser);
+            if (closed) {
+                sendSuccess(resp, "Request closed successfully", null);
+            } else {
+                sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Failed to close request");
+            }
+            return;
+        }
+
         InformationRequest request = new InformationRequest();
         request.setTitle((String) body.get("title"));
         request.setDescription((String) body.get("description"));
@@ -160,11 +194,33 @@ public class InformationRequestServlet extends BaseServlet {
         }
 
         InformationRequest created = requestService.createRequest(request, fields, currentUser);
+
+        // If client requested immediate publishing upon creation
+        String requestedStatus = (String) body.get("status");
+        if (requestedStatus != null && "PUBLISHED".equalsIgnoreCase(requestedStatus)) {
+            requestService.publishRequest(created.getRequestId(), currentUser);
+            created.setStatus(RequestStatus.PUBLISHED);
+        }
+
         sendCreated(resp, "Information request created successfully", created);
     }
 
     private void handlePublishRequest(HttpServletRequest req, HttpServletResponse resp, User currentUser) throws IOException {
         Integer requestId = parseIdParameter(req, "id");
+        if (requestId == null) {
+            String bodyStr = readRequestBody(req);
+            if (!bodyStr.isEmpty()) {
+                try {
+                    Map<String, Object> body = JsonUtil.fromJson(bodyStr, new TypeReference<Map<String, Object>>() {});
+                    if (body.containsKey("id")) {
+                        requestId = Integer.parseInt(String.valueOf(body.get("id")));
+                    } else if (body.containsKey("requestId")) {
+                        requestId = Integer.parseInt(String.valueOf(body.get("requestId")));
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
         if (requestId == null) {
             sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Missing request ID");
             return;
@@ -179,6 +235,20 @@ public class InformationRequestServlet extends BaseServlet {
 
     private void handleCloseRequest(HttpServletRequest req, HttpServletResponse resp, User currentUser) throws IOException {
         Integer requestId = parseIdParameter(req, "id");
+        if (requestId == null) {
+            String bodyStr = readRequestBody(req);
+            if (!bodyStr.isEmpty()) {
+                try {
+                    Map<String, Object> body = JsonUtil.fromJson(bodyStr, new TypeReference<Map<String, Object>>() {});
+                    if (body.containsKey("id")) {
+                        requestId = Integer.parseInt(String.valueOf(body.get("id")));
+                    } else if (body.containsKey("requestId")) {
+                        requestId = Integer.parseInt(String.valueOf(body.get("requestId")));
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
         if (requestId == null) {
             sendError(resp, HttpServletResponse.SC_BAD_REQUEST, "Missing request ID");
             return;

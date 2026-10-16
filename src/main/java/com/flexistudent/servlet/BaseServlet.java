@@ -88,7 +88,6 @@ public abstract class BaseServlet extends HttpServlet {
             sendError(resp, HttpServletResponse.SC_CONFLICT, e.getMessage());
         } else if (e instanceof IllegalArgumentException) {
             sendError(resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
-        } else {
             LOGGER.error("Unhandled internal server error: {}", e.getMessage(), e);
             sendError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "An internal server error occurred.");
         }

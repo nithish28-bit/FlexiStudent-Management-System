@@ -121,7 +121,9 @@ public class InformationRequestDao {
             }
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapRowToRequest(rs));
+                    InformationRequest req = mapRowToRequest(rs);
+                    req.setFields(fieldDao.findByRequestId(req.getRequestId()));
+                    list.add(req);
                 }
             }
         } catch (SQLException e) {
@@ -140,18 +142,18 @@ public class InformationRequestDao {
             LEFT JOIN student_submissions s ON r.request_id = s.request_id AND s.student_id = ?
             WHERE r.status = 'Published'
               AND r.deadline > NOW()
-              AND (r.department = 'All' OR LOWER(r.department) = LOWER(?))
             ORDER BY r.deadline ASC
             """;
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setInt(1, studentId);
-            stmt.setString(2, department);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     InformationRequest req = mapRowToRequest(rs);
                     req.setFields(fieldDao.findByRequestId(req.getRequestId()));
-                    list.add(req);
+                    if (req.isApplicableTo(department, yearOfStudy)) {
+                        list.add(req);
+                    }
                 }
             }
         } catch (SQLException e) {

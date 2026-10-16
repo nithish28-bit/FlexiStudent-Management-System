@@ -114,9 +114,9 @@ export function renderDynamicFormView(
           <input type="hidden" name="requestId" value="${currentRequest.id}" />
           <input type="hidden" name="studentId" value="${student.id}" />
 
-          <div class="space-y-5 divide-y divide-slate-100">
-            ${currentRequest.fields.map((field, idx) => renderFieldInput(field, idx, savedAnswers[field.name], isFormLocked)).join('')}
-          </div>
+            ${(currentRequest.fields && currentRequest.fields.length > 0)
+              ? currentRequest.fields.map((field, idx) => renderFieldInput(field, idx, savedAnswers[field.name], isFormLocked)).join('')
+              : `<div class="py-6 text-center text-xs text-slate-400">No form questions found for this request.</div>`}
 
           <!-- Form Actions Footer -->
           <div class="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
