@@ -1,5 +1,6 @@
 // Admin Reports View: Analytics & Compliance Auditing
 import { store } from '../data/store.ts';
+import { apiClient } from '../data/apiClient.ts';
 import { ICONS } from '../ui/icons.ts';
 import { showToast } from '../ui/toast.ts';
 
@@ -126,7 +127,7 @@ export function renderReportsView(container: HTMLElement) {
 
   // Export Master CSV
   container.querySelector('#export-master-csv-btn')?.addEventListener('click', () => {
-    triggerCsvDownload('/flexistudent/api/reports/csv', 'flexistudent_all_submissions.csv', () => {
+    triggerCsvDownload('/reports/csv', 'flexistudent_all_submissions.csv', () => {
       exportMasterCsvFallback();
     });
   });
@@ -140,7 +141,7 @@ export function renderReportsView(container: HTMLElement) {
       if (!reqId) return;
 
       const filename = `flexistudent_request_${reqId}_responses.csv`;
-      triggerCsvDownload(`/flexistudent/api/reports/csv?requestId=${reqId}`, filename, () => {
+      triggerCsvDownload(`/reports/csv?requestId=${reqId}`, filename, () => {
         exportSingleRequestCsvFallback(reqId, reqTitle);
       });
     });
@@ -148,20 +149,8 @@ export function renderReportsView(container: HTMLElement) {
 
   function triggerCsvDownload(url: string, filename: string, fallbackFn: () => void) {
     showToast('Preparing CSV download...', 'info');
-    fetch(url)
-      .then(res => {
-        if (!res.ok) throw new Error('Backend export unavailable');
-        return res.blob();
-      })
-      .then(blob => {
-        const downloadUrl = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(downloadUrl);
+    apiClient.downloadCsv(url, filename)
+      .then(() => {
         showToast('CSV downloaded successfully', 'success');
       })
       .catch(() => {

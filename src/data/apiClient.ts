@@ -1,7 +1,15 @@
 // Frontend API Client connecting localhost:3000 to Java Servlet Backend (localhost:8080/flexistudent/api)
 import { InformationRequest, StudentSubmission, UserSession } from '../types/index.ts';
 
-const API_BASE = '/flexistudent/api';
+/**
+ * API base URL.
+ * - Local development: falls back to '/flexistudent/api' (proxied by Vite dev server)
+ * - Production (Vercel): set VITE_API_BASE_URL to the Railway backend URL,
+ *   e.g. 'https://your-app.railway.app/flexistudent/api'
+ */
+const RAW_API_BASE: string = import.meta.env.VITE_API_BASE_URL || '/flexistudent/api';
+// Strip trailing slash if present to avoid double-slash endpoints (e.g. https://domain.com/flexistudent/api//auth/login)
+const API_BASE: string = RAW_API_BASE.endsWith('/') ? RAW_API_BASE.slice(0, -1) : RAW_API_BASE;
 
 class ApiClient {
   private csrfToken: string | null = null;
@@ -295,7 +303,9 @@ class ApiClient {
    * Trigger CSV download from backend.
    */
   public async downloadCsv(url: string, filename: string): Promise<boolean> {
-    const fullUrl = url.startsWith('/') ? url : `${API_BASE}/${url}`;
+    const fullUrl = url.startsWith('http://') || url.startsWith('https://')
+      ? url
+      : `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
     const res = await fetch(fullUrl, { credentials: 'include' });
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const blob = await res.blob();

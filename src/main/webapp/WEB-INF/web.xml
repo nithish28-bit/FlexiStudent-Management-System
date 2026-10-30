@@ -8,6 +8,16 @@
     <display-name>FlexiStudent Management System</display-name>
     <description>Dynamic Student Information &amp; Response Management System</description>
 
+    <!-- 0. SameSite Cookie Filter (wraps Set-Cookie headers with SameSite=None for cross-origin) -->
+    <filter>
+        <filter-name>SameSiteCookieFilter</filter-name>
+        <filter-class>com.flexistudent.filter.SameSiteCookieFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>SameSiteCookieFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
     <!-- 1. CORS Filter (runs first to handle preflights and attach headers) -->
     <filter>
         <filter-name>CorsFilter</filter-name>
@@ -38,12 +48,15 @@
         <url-pattern>/api/*</url-pattern>
     </filter-mapping>
 
-    <!-- Session Configuration: 30 minutes timeout with secure HttpOnly cookies -->
+    <!-- Session Configuration: 30 minutes timeout with secure cross-origin cookies.
+         SameSite=None + Secure are required for Vercel (frontend) → Railway (backend)
+         cross-origin credentialed requests. Browsers block session cookies without these
+         attributes when the frontend and backend are on different domains. -->
     <session-config>
         <session-timeout>30</session-timeout>
         <cookie-config>
             <http-only>true</http-only>
-            <secure>false</secure>
+            <secure>true</secure>
         </cookie-config>
         <tracking-mode>COOKIE</tracking-mode>
     </session-config>

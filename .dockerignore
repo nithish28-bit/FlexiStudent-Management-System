@@ -1,0 +1,27 @@
+# FlexiStudent Docker build context exclusions
+node_modules/
+dist/
+.git/
+.gitignore
+.env*
+config/db.properties
+*.md
+*.log
+target/
+.idea/
+.vscode/
+coverage/
+scratch/
+src/data/
+src/views/
+src/ui/
+src/types/
+src/app.ts
+src/main.ts
+src/index.css
+index.html
+package.json
+package-lock.json
+tsconfig.json
+vite.config.ts
+cookies*.txt

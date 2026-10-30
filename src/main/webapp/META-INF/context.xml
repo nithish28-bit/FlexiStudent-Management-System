@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+    <!-- Configure Tomcat's native CookieProcessor to emit SameSite=None on all cookies (including JSESSIONID)
+         for cross-origin requests from Vercel to Railway -->
+    <CookieProcessor className="org.apache.tomcat.util.http.Rfc6265CookieProcessor" sameSiteCookies="none" />
+</Context>

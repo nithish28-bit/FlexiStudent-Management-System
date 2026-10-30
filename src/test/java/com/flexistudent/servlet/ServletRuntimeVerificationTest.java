@@ -155,9 +155,12 @@ public class ServletRuntimeVerificationTest {
     }
 
     @Test
-    @DisplayName("5. Runtime check: CORS filter reflects frontend origin and sets credentials header")
+    @DisplayName("5. Runtime check: CORS filter allows localhost origin from allowlist and sets credentials header")
     public void testCorsHeadersForViteFrontend() throws Exception {
         CorsFilter corsFilter = new CorsFilter();
+        // Must call init() to populate the allowedOrigins set (mirrors container lifecycle)
+        corsFilter.init(mock(jakarta.servlet.FilterConfig.class));
+
         HttpServletRequest req = mock(HttpServletRequest.class);
         HttpServletResponse resp = mock(HttpServletResponse.class);
         FilterChain chain = mock(FilterChain.class);
